@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediExplain AI – Medical Report Summarizer & RAG Chat Assistant (Interactive Prototype)</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            medical: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+              900: '#0c4a6e',
+            }
+          },
+          animation: {
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Premium visual tokens matching frontend source code */
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-card {
+      background: rgba(30, 41, 59, 0.45);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex overflow-hidden antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Main View Container managed by custom JS state engine -->
+  <div id="app" class="flex-1 flex overflow-hidden relative">
+    
+    <!-- 1. LANDING PAGE ACCENTS -->
+    <div class="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-cyan-500/5 rounded-full blur-[120px] animate-pulse-slow"></div>
+    <div class="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-emerald-500/5 rounded-full blur-[120px] animate-pulse-slow"></div>
+
+    <!-- ================= SIDEBAR ================= -->
+    <aside class="w-80 border-r border-slate-800/80 bg-slate-900/40 flex flex-col shrink-0 z-30">
+      
+      <!-- Sidebar Header -->
+      <div class="p-6 border-b border-slate-800/80 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-emerald-400 p-0.5 flex items-center justify-center">
+            <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+              <i data-lucide="activity" class="w-5 h-5 text-cyan-400"></i>
+            </div>
+          </div>
+          <div>
+            <h2 class="font-bold tracking-wide bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent">MediExplain AI</h2>
+            <p class="text-[10px] text-slate-400 uppercase tracking-widest font-semibold">Clinical RAG Assistant</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analyze New Report Button -->
+      <div class="p-4 border-b border-slate-800/50">
+        <button onclick="showUploader()" id="btn-new-analysis" class="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-cyan-500/50 bg-cyan-500/20 text-cyan-300 shadow-lg shadow-cyan-500/5 font-medium text-sm transition-all hover:bg-cyan-500/30">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          Analyze New Report
+        </button>
+      </div>
+
+      <!-- History Panel -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-2 no-scrollbar">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 px-2 mb-2">Sample Patient Reports</p>
+        
+        <!-- List of clickable reports -->
+        <div id="reports-list" class="space-y-2">
+          <!-- Populated by JavaScript -->
+        </div>
+      </div>
+
+      <!-- Sidebar Footer -->
+      <div class="p-4 border-t border-slate-800/80 bg-slate-900/60 flex items-center justify-between">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-full bg-slate-800 flex items-center justify-center border border-slate-700">
+            <i data-lucide="user" class="w-4 h-4 text-cyan-400"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-slate-300 truncate">demo-patient@example.com</p>
+            <p class="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Interactive Demo
+            </p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ================= MAIN WORKSPACE ================= -->
+    <main class="flex-1 flex flex-col min-w-0 relative">
+      
+      <!-- 1. DRAG-AND-DROP UPLOAD PANEL (Initial State) -->
+      <div id="upload-panel" class="flex-1 flex items-center justify-center p-8 overflow-y-auto z-10">
+        <div class="max-w-2xl w-full">
+          <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold bg-gradient-to-r from-slate-100 via-cyan-100 to-slate-100 bg-clip-text text-transparent">
+              Analyze Your Medical Report
+            </h1>
+            <p class="text-slate-400 mt-2 text-sm max-w-md mx-auto">
+              Select one of the sample reports in the left panel to test immediately, or drag and drop any PDF/Image below to simulate OCR analysis.
+            </p>
+          </div>
+
+          <!-- Drag and drop zone -->
+          <div onclick="simulateUpload()" class="glass-panel border-2 border-dashed border-slate-700 hover:border-cyan-500/50 rounded-[32px] p-12 text-center transition-all bg-slate-900/20 cursor-pointer flex flex-col items-center justify-center min-h-[350px] shadow-2xl relative">
+            <div id="uploader-idle" class="flex flex-col items-center">
+              <div class="w-20 h-20 rounded-3xl bg-slate-800/60 border border-slate-700/50 flex items-center justify-center mb-6 shadow-inner text-slate-400">
+                <i data-lucide="upload-cloud" class="w-10 h-10 text-cyan-400 animate-bounce" style="animation-duration: 3s;"></i>
+              </div>
+              <h3 class="text-lg font-bold text-slate-200 mb-2">Simulate Custom Upload</h3>
+              <p class="text-xs text-slate-500 mb-6 max-w-xs leading-relaxed">
+                Click this zone to upload and mock-extract any laboratory file in 2 seconds.
+              </p>
+              <span class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-white font-medium shadow-lg shadow-cyan-500/10 text-sm">
+                <i data-lucide="file-up" class="w-4.5 h-4.5"></i>
+                Upload Sample File
+              </span>
+            </div>
+
+            <!-- Uploading spinner state -->
+            <div id="uploader-loading" class="hidden space-y-6 w-full max-w-sm">
+              <div class="relative w-24 h-24 mx-auto">
+                <div class="absolute inset-0 rounded-full border-4 border-cyan-500/10 animate-pulse"></div>
+                <div class="absolute inset-0 rounded-full border-4 border-t-cyan-400 border-r-cyan-400 animate-spin"></div>
+                <div class="absolute inset-3 rounded-full bg-slate-950 flex items-center justify-center border border-slate-800">
+                  <i data-lucide="refresh-cw" class="w-8 h-8 text-cyan-400 animate-spin" style="animation-duration: 4s;"></i>
+                </div>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-slate-200 animate-pulse">Decoding Document via Dual-OCR...</h3>
+                <p id="ocr-step-text" class="text-[11px] text-slate-500 mt-1 max-w-[280px] mx-auto leading-relaxed">
+                  Initializing Tesseract engine...
+                </p>
+              </div>
+              <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                <div id="upload-progress-bar" class="bg-gradient-to-r from-cyan-400 to-emerald-400 h-full transition-all duration-300" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. REPORT VIEW PANEL (Active State - Hidden Initially) -->
+      <div id="report-panel" class="hidden flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
+        
+        <!-- Left: Summary and Metrics Tabs -->
+        <section class="flex-1 flex flex-col min-h-0 border-r border-slate-800 bg-slate-950/20">
+          
+          <!-- Report Header -->
+          <div class="p-6 border-b border-slate-800 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-slate-800 flex items-center justify-center border border-slate-700 shrink-0">
+                <i data-lucide="file-text" class="w-5 h-5 text-cyan-400"></i>
+              </div>
+              <div class="min-w-0">
+                <h1 id="active-filename" class="text-sm font-bold text-slate-100 truncate">Lipid_Panel_Report.pdf</h1>
+                <p id="active-timestamp" class="text-[10px] text-slate-500 mt-0.5">Analyzed today at 8:45 PM</p>
+              </div>
+            </div>
+            <button onclick="printSummary()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-750 hover:text-white transition-all">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              Print Summary
+            </button>
+          </div>
+
+          <!-- Tab Bar -->
+          <div class="flex border-b border-slate-800 shrink-0 px-6 bg-slate-900/10">
+            <button onclick="switchTab('summary')" id="tab-summary" class="flex items-center gap-2 py-4 px-4 border-b-2 border-cyan-500 text-cyan-400 font-semibold text-xs tracking-wider transition-all">
+              <i data-lucide="layout-dashboard" class="w-4.5 h-4.5"></i>
+              Executive Summary
+            </button>
+            <button onclick="switchTab('metrics')" id="tab-metrics" class="flex items-center gap-2 py-4 px-4 border-b-2 border-transparent text-slate-500 hover:text-slate-300 font-semibold text-xs tracking-wider transition-all">
+              <i data-lucide="activity" class="w-4.5 h-4.5"></i>
+              Lab Results
+            </button>
+            <button onclick="switchTab('raw')" id="tab-raw" class="flex items-center gap-2 py-4 px-4 border-b-2 border-transparent text-slate-500 hover:text-slate-300 font-semibold text-xs tracking-wider transition-all">
+              <i data-lucide="file-text" class="w-4.5 h-4.5"></i>
+              Extracted Text
+            </button>
+          </div>
+
+          <!-- Scrollable Tabs Content -->
+          <div class="flex-1 overflow-y-auto p-6 space-y-6 no-scrollbar">
+            
+            <!-- Summary View -->
+            <div id="content-summary" class="space-y-6">
+              
+              <!-- Patient Summary Box -->
+              <div class="glass-panel rounded-2xl p-6 shadow-md relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-cyan-500 to-emerald-400"></div>
+                <h3 class="text-sm font-bold text-cyan-400 flex items-center gap-2 mb-3 uppercase tracking-wider">
+                  <i data-lucide="sparkles" class="w-4.5 h-4.5"></i>
+                  Patient-Friendly Summary
+                </h3>
+                <p id="summary-text" class="text-sm text-slate-300 leading-relaxed font-light">
+                  Loading summary...
+                </p>
+              </div>
+
+              <!-- Key Discoveries / Concerns Split -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="glass-panel rounded-2xl p-6 shadow-md">
+                  <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2 mb-4 uppercase tracking-wider">
+                    <i data-lucide="check-circle-2" class="w-4.5 h-4.5 text-emerald-400"></i>
+                    Key Observations
+                  </h3>
+                  <ul id="key-findings-list" class="space-y-3">
+                    <!-- Loaded dynamically -->
+                  </ul>
+                </div>
+
+                <div class="glass-panel rounded-2xl p-6 shadow-md">
+                  <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2 mb-4 uppercase tracking-wider">
+                    <i data-lucide="alert-triangle" class="w-4.5 h-4.5 text-amber-500"></i>
+                    Clinical Concerns
+                  </h3>
+                  <ul id="concerns-list" class="space-y-3">
+                    <!-- Loaded dynamically -->
+                  </ul>
+                </div>
+              </div>
+
+              <!-- Safe Disclaimer -->
+              <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-slate-500 text-[11px] leading-relaxed flex items-start gap-2.5 shadow-inner">
+                <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 text-slate-600 mt-0.5"></i>
+                <span id="disclaimer-text">
+                  Disclaimer: This AI-generated report is for informational purposes only.
+                </span>
+              </div>
+
+            </div>
+
+            <!-- Lab Results View -->
+            <div id="content-metrics" class="hidden space-y-6">
+              
+              <!-- Metrics Table -->
+              <div class="glass-panel rounded-2xl shadow-md overflow-hidden">
+                <div class="p-5 border-b border-slate-800">
+                  <h3 class="text-sm font-bold text-slate-200 uppercase tracking-wider">Reference Range Analysis</h3>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="bg-slate-900/60 text-slate-500 text-[10px] font-bold uppercase tracking-wider border-b border-slate-800">
+                        <th class="p-4 pl-6">Metric</th>
+                        <th className="p-4" style="padding: 1rem;">Value</th>
+                        <th className="p-4" style="padding: 1rem;">Normal Reference Range</th>
+                        <th className="p-4 text-center" style="padding: 1rem; text-align: center;">Status</th>
+                        <th className="p-4 pr-6" style="padding: 1rem;">Explanation</th>
+                      </tr>
+                    </thead>
+                    <tbody id="metrics-table-body" class="divide-y divide-slate-850 text-xs">
+                      <!-- Populated dynamically -->
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Visual Gauges Section -->
+              <div id="metrics-gauges-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Loaded dynamically -->
+              </div>
+
+            </div>
+
+            <!-- Raw Extracted Text View -->
+            <div id="content-raw" class="hidden">
+              <div class="glass-panel rounded-2xl p-6 shadow-md h-[450px] flex flex-col">
+                <div class="flex items-center justify-between mb-4 shrink-0">
+                  <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider">Raw Text Log</h3>
+                </div>
+                <textarea
+                  id="raw-text-area"
+                  readonly
+                  class="flex-1 w-full bg-slate-950/80 border border-slate-850 rounded-xl p-4 font-mono text-[11px] text-slate-400 focus:outline-none resize-none leading-relaxed no-scrollbar"
+                ></textarea>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- Right: AI RAG Interactive Chat Window -->
+        <section class="w-full lg:w-96 flex flex-col h-[500px] lg:h-auto shrink-0 bg-slate-950/40">
+          
+          <!-- Chat Header -->
+          <div class="p-6 border-b border-slate-800 bg-slate-900/10 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2.5">
+              <div class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></div>
+              <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+                <i data-lucide="message-square" class="w-4 h-4 text-cyan-400"></i>
+                RAG Chat Assistant
+              </h3>
+            </div>
+          </div>
+
+          <!-- Quick Chips -->
+          <div class="px-6 py-3 bg-slate-900/15 border-b border-slate-800 shrink-0 overflow-x-auto flex gap-2 no-scrollbar">
+            <button onclick="handleChipClick('Summarize this report')" class="shrink-0 text-[10px] font-semibold text-slate-400 hover:text-cyan-400 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg hover:border-cyan-500/30">
+              Summarize report
+            </button>
+            <button onclick="handleChipClick('What are the abnormal values?')" class="shrink-0 text-[10px] font-semibold text-slate-400 hover:text-cyan-400 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg hover:border-cyan-500/30">
+              Explain abnormal values
+            </button>
+            <button onclick="handleChipClick('What should I ask my doctor?')" class="shrink-0 text-[10px] font-semibold text-slate-400 hover:text-cyan-400 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg hover:border-cyan-500/30">
+              Ask doctor suggestions
+            </button>
+          </div>
+
+          <!-- Messages Panel -->
+          <div id="chat-messages-container" class="flex-1 overflow-y-auto p-6 space-y-4 no-scrollbar">
+            <!-- Messages rendered dynamically -->
+          </div>
+
+          <!-- Chat Input Bar -->
+          <form onsubmit="handleSendMessage(event)" class="p-4 border-t border-slate-800/80 bg-slate-900/20 shrink-0">
+            <div class="relative">
+              <input
+                id="chat-input-field"
+                type="text"
+                placeholder="Ask assistant about values..."
+                class="block w-full pl-4 pr-12 py-3 rounded-xl border border-slate-800 bg-slate-950/80 text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 focus:border-cyan-500 transition-all text-xs"
+              />
+              <button
+                type="submit"
+                class="absolute inset-y-1 right-1 px-3 rounded-lg bg-gradient-to-r from-cyan-500 to-emerald-500 text-white flex items-center justify-center transition-all active:scale-[0.93]"
+              >
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </form>
+
+        </section>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <!-- ================= MOCK DATA & INTERACTION LOGIC ================= -->
+  <script>
+    // 3 complete mock medical reports representing perfect structured JSON responses
+    const MOCK_REPORTS = [
+      {
+        id: 1,
+        filename: "Complete_Blood_Count_CBC.pdf",
+        created_at: "2026-05-27T18:30:00Z",
+        extracted_text: "COMPLETE BLOOD COUNT REPORT\nPatient Name: John Doe\nDate: 2026-05-27\n\nHemoglobin: 10.5 g/dL (Normal Range: 12.0 - 15.5 g/dL) [LOW]\nWBC Count: 8.5 x10^3/uL (Normal Range: 4.5 - 11.0 x10^3/uL) [NORMAL]\nPlatelet Count: 280 x10^3/uL (Normal Range: 150 - 450 x10^3/uL) [NORMAL]\nRBC Count: 3.8 x10^6/uL (Normal Range: 4.2 - 5.4 x10^6/uL) [LOW]\nMCV: 85 fL (Normal Range: 80 - 100 fL) [NORMAL]",
+        summary_json: {
+          summary: "Your Complete Blood Count (CBC) report shows that your white blood cell and platelet counts are fully normal, reflecting robust immunity and blood clotting ability. However, your Hemoglobin and Red Blood Cell (RBC) count are slightly lower than optimal thresholds, which might contribute to feeling mildly tired.",
+          key_findings: [
+            "White blood cell levels are perfectly healthy, indicating a strong immune response with no signs of active infection.",
+            "Platelet counts are in the ideal range, which ensures excellent normal blood clotting."
+          ],
+          abnormal_values: [
+            {
+              metric: "Hemoglobin",
+              value: "10.5 g/dL",
+              normal_range: "12.0 - 15.5 g/dL",
+              status: "low",
+              explanation: "Hemoglobin is the protein in red blood cells that carries oxygen. A lower level means your tissues might receive less oxygen, potentially causing mild fatigue or energy loss."
+            },
+            {
+              metric: "RBC Count",
+              value: "3.8 x10^6/uL",
+              normal_range: "4.2 - 5.4 x10^6/uL",
+              status: "low",
+              explanation: "Red blood cells carry oxygen. A mildly low count is consistent with your low hemoglobin level and suggests looking into dietary iron levels."
+            }
+          ],
+          concerns: [
+            "Mild anemia indications from low hemoglobin and red blood cell count.",
+            "Recommended to review iron, Vitamin B12, or folate intake levels."
+          ],
+          disclaimer: "This AI-generated analysis is for informational purposes only. It does not constitute a diagnostic assessment. Please consult your physician to discuss these findings."
+        },
+        chat_replies: {
+          "Summarize this report": "Your white blood cells and platelets are perfectly healthy! However, your hemoglobin is low (10.5 g/dL) and red blood cells are low (3.8), suggesting mild anemia. Let's discuss what this means for you.",
+          "What are the abnormal values?": "The abnormal values detected in this report are:\n1. Hemoglobin (10.5 g/dL - LOW): Normal is 12.0 - 15.5 g/dL. This is responsible for carrying oxygen through your body.\n2. RBC Count (3.8 x10^6/uL - LOW): Normal is 4.2 - 5.4 x10^6/uL.\n\nAll other values are normal.",
+          "What should I ask my doctor?": "Here are 3 specific questions you can ask your doctor:\n1. 'Does my low hemoglobin level (10.5 g/dL) indicate iron-deficiency anemia?'\n2. 'Should we run a serum ferritin or iron profile to confirm this?'\n3. 'Do you recommend dietary adjustments or specific iron supplements to restore my red blood cells?'",
+          "Explain cholesterol": "I scanned your Complete Blood Count report and could not find any cholesterol values. Cholesterol is analyzed in a Lipid Panel, rather than a CBC test. If you have a lipid panel report, you can upload it!"
+        }
+      },
+      {
+        id: 2,
+        filename: "Lipid_Profile_Assessment.png",
+        created_at: "2026-05-26T10:15:00Z",
+        extracted_text: "LIPID COMPREHENSIVE PANEL\nPatient Name: John Doe\nDate: 2026-05-26\n\nTotal Cholesterol: 245 mg/dL (Normal Range: < 200 mg/dL) [HIGH]\nTriglycerides: 140 mg/dL (Normal Range: < 150 mg/dL) [NORMAL]\nHDL (Good) Cholesterol: 38 mg/dL (Normal Range: > 40 mg/dL) [LOW]\nLDL (Bad) Cholesterol: 165 mg/dL (Normal Range: < 100 mg/dL) [HIGH]",
+        summary_json: {
+          summary: "Your Lipid Comprehensive Profile assessment shows elevated total cholesterol and bad (LDL) cholesterol, along with mildly low good (HDL) cholesterol. Triglycerides, however, remain fully within optimal bounds, which is an encouraging heart-healthy indicator.",
+          key_findings: [
+            "Triglycerides are at an excellent optimal level (140 mg/dL), which supports overall cardiovascular stability."
+          ],
+          abnormal_values: [
+            {
+              metric: "Total Cholesterol",
+              value: "245 mg/dL",
+              normal_range: "< 200 mg/dL",
+              status: "high",
+              explanation: "Total cholesterol measures the complete amount of cholesterol in your blood. Levels above 200 mg/dL suggest reviewing cardiovascular habits."
+            },
+            {
+              metric: "LDL Cholesterol",
+              value: "165 mg/dL",
+              normal_range: "< 100 mg/dL",
+              status: "high",
+              explanation: "Often referred to as 'bad' cholesterol, high LDL levels can gradually accumulate inside arterial walls. Reducing LDL levels supports long-term blood vessel health."
+            },
+            {
+              metric: "HDL Cholesterol",
+              value: "38 mg/dL",
+              normal_range: "> 40 mg/dL",
+              status: "low",
+              explanation: "This is 'good' cholesterol which helps clean away bad fats from your bloodstream. Mildly low HDL indicates that increasing physical activity could help."
+            }
+          ],
+          concerns: [
+            "Cardiovascular risk optimization needed due to elevated LDL (165 mg/dL) and Total Cholesterol (245 mg/dL).",
+            "Consider lifestyle interventions (aerobic exercise, reduction in saturated fats)."
+          ],
+          disclaimer: "This AI-generated analysis is for informational purposes only. It does not constitute a diagnostic assessment. Please consult your physician to discuss these findings."
+        },
+        chat_replies: {
+          "Summarize this report": "Your triglycerides are healthy (140 mg/dL), but your Total Cholesterol (245 mg/dL) and LDL 'bad' cholesterol (165 mg/dL) are elevated. Additionally, your HDL 'good' cholesterol is mildly low at 38 mg/dL.",
+          "What are the abnormal values?": "Your out-of-range lipid metrics are:\n1. Total Cholesterol (245 mg/dL - HIGH): Reference should be under 200 mg/dL.\n2. LDL Cholesterol (165 mg/dL - HIGH): Optimal is under 100 mg/dL.\n3. HDL Cholesterol (38 mg/dL - LOW): Reference should be above 40 mg/dL.",
+          "What should I ask my doctor?": "You should consider asking:\n1. 'Do my elevated LDL (165 mg/dL) and low HDL (38 mg/dL) significantly raise my cardiovascular index?'\n2. 'Should we try dietary and exercise modifications for 3 months before considering any medications?'\n3. 'What specific dietary fats should I avoid, and what foods will help boost my HDL?'",
+          "Explain cholesterol": "Your Total Cholesterol is 245 mg/dL (elevated). Cholesterol is a fatty substance crucial for building cells, but excess bad LDL cholesterol (165 mg/dL) can form plaque. Boosting HDL 'good' cholesterol (38 mg/dL) helps remove it."
+        }
+      },
+      {
+        id: 3,
+        filename: "Comprehensive_Metabolic_CMP.pdf",
+        created_at: "2026-05-24T09:00:00Z",
+        extracted_text: "COMPREHENSIVE METABOLIC PANEL\nPatient Name: John Doe\n\nFasting Glucose: 112 mg/dL (Normal Range: 70 - 99 mg/dL) [HIGH]\nBUN (Kidney): 14 mg/dL (Normal Range: 7 - 20 mg/dL) [NORMAL]\nCreatinine (Kidney): 0.9 mg/dL (Normal Range: 0.6 - 1.2 mg/dL) [NORMAL]\nALT (Liver): 58 U/L (Normal Range: 7 - 56 U/L) [HIGH]\nAST (Liver): 35 U/L (Normal Range: 10 - 40 U/L) [NORMAL]",
+        summary_json: {
+          summary: "Your Comprehensive Metabolic Panel (CMP) shows stable kidney markers (BUN and Creatinine) and healthy liver AST levels. However, your Fasting Glucose (blood sugar) and liver ALT enzymes are slightly above standard reference limits.",
+          key_findings: [
+            "Kidney function markers (BUN and Creatinine) are in perfect balance, demonstrating healthy fluid and metabolic waste filtering.",
+            "AST liver enzymes are healthy, indicating no major general liver distress."
+          ],
+          abnormal_values: [
+            {
+              metric: "Fasting Glucose",
+              value: "112 mg/dL",
+              normal_range: "70 - 99 mg/dL",
+              status: "high",
+              explanation: "Fasting glucose measures your blood sugar after not eating. A value between 100-125 mg/dL lies in the prediabetic range, suggesting a check of your HbA1c levels."
+            },
+            {
+              metric: "ALT (Liver Enzyme)",
+              value: "58 U/L",
+              normal_range: "7 - 56 U/L",
+              status: "high",
+              explanation: "ALT is an enzyme found mainly in the liver. A very mild elevation (58 vs 56 max) can sometimes occur from simple medications, muscle fatigue, or mild fatty changes."
+            }
+          ],
+          concerns: [
+            "Borderline high fasting glucose (112 mg/dL) indicating elevated blood sugar levels.",
+            "Minimal liver enzyme ALT elevation (58 U/L) requiring simple monitoring."
+          ],
+          disclaimer: "This AI-generated analysis is for informational purposes only. It does not constitute a diagnostic assessment. Please consult your physician to discuss these findings."
+        },
+        chat_replies: {
+          "Summarize this report": "Your kidney function and AST liver enzymes are excellent. However, your fasting glucose is elevated at 112 mg/dL (normal: 70-99), and your liver enzyme ALT is marginally elevated at 58 U/L (normal: 7-56).",
+          "What are the abnormal values?": "The out-of-range metrics are:\n1. Fasting Glucose (112 mg/dL - HIGH): Standard is 70 - 99 mg/dL. This represents slightly elevated blood sugar.\n2. ALT (58 U/L - HIGH): Upper normal bound is 56 U/L. This is a very mild elevation of a liver enzyme.",
+          "What should I ask my doctor?": "Consider asking:\n1. 'Does my fasting glucose of 112 mg/dL suggest prediabetes? Should we test my HbA1c?'\n2. 'Could my mild liver ALT elevation (58 U/L) be related to any recent over-the-counter painkillers or supplements?'\n3. 'What carbohydrate adjustments or lifestyle modifications do you recommend to help lower my fasting glucose?'",
+          "Explain cholesterol": "I scanned your Comprehensive Metabolic Panel (CMP) report and did not find any lipid or cholesterol readings. A CMP measures glucose, fluid balance, kidneys, and liver, whereas cholesterol is measured separately in a Lipid Panel."
+        }
+      }
+    ];
+
+    let activeReport = MOCK_REPORTS[0];
+    let chatHistoryMap = {}; // reportId -> array of messages
+
+    // Initialize Page
+    window.addEventListener('DOMContentLoaded', () => {
+      renderReportsList();
+      loadReport(1); // Load first report as default
+      lucide.createIcons();
+    });
+
+    // Render left history list
+    function renderReportsList() {
+      const listContainer = document.getElementById('reports-list');
+      listContainer.innerHTML = '';
+      
+      MOCK_REPORTS.forEach(rep => {
+        const div = document.createElement('div');
+        div.className = `group flex items-center justify-between p-3.5 rounded-xl cursor-pointer transition-all border ${activeReport && activeReport.id === rep.id ? 'bg-slate-800/60 border-slate-700 text-cyan-400 shadow-md' : 'bg-slate-900/25 border-transparent text-slate-400 hover:bg-slate-800/30 hover:text-slate-300'}`;
+        div.onclick = () => loadReport(rep.id);
+        
+        div.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <i data-lucide="file-text" class="w-5 h-5 shrink-0 ${activeReport && activeReport.id === rep.id ? 'text-cyan-400' : 'text-slate-500'}"></i>
+            <div class="min-w-0">
+              <p class="text-xs font-semibold truncate text-slate-200">${rep.filename}</p>
+              <p class="text-[10px] text-slate-500 mt-0.5">${new Date(rep.created_at).toLocaleDateString()}</p>
+            </div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+        `;
+        listContainer.appendChild(div);
+      });
+    }
+
+    // Load active report details
+    function loadReport(id) {
+      const rep = MOCK_REPORTS.find(r => r.id === id);
+      activeReport = rep;
+      renderReportsList();
+
+      document.getElementById('upload-panel').classList.add('hidden');
+      document.getElementById('report-panel').classList.remove('hidden');
+
+      // Update filename & timestamp
+      document.getElementById('active-filename').textContent = rep.filename;
+      const parsedDate = new Date(rep.created_at);
+      document.getElementById('active-timestamp').textContent = `Analyzed on ${parsedDate.toLocaleDateString(undefined, {month: 'short', day: 'numeric'})} at ${parsedDate.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'})}`;
+
+      // Update summary text
+      document.getElementById('summary-text').textContent = rep.summary_json.summary;
+      document.getElementById('disclaimer-text').innerHTML = `<strong>Medical Warning:</strong> ${rep.summary_json.disclaimer}`;
+
+      // Update Key Findings list
+      const findingsList = document.getElementById('key-findings-list');
+      findingsList.innerHTML = '';
+      rep.summary_json.key_findings.forEach(finding => {
+        const li = document.createElement('li');
+        li.className = 'flex gap-2.5 text-xs text-slate-300 leading-relaxed';
+        li.innerHTML = `<span class="text-emerald-400 font-bold mt-0.5">•</span> <span>${finding}</span>`;
+        findingsList.appendChild(li);
+      });
+
+      // Update Concerns list
+      const concernsList = document.getElementById('concerns-list');
+      concernsList.innerHTML = '';
+      rep.summary_json.concerns.forEach(concern => {
+        const li = document.createElement('li');
+        li.className = 'flex gap-2.5 text-xs text-slate-300 leading-relaxed';
+        li.innerHTML = `<span class="text-amber-500 font-bold mt-0.5">•</span> <span>${concern}</span>`;
+        concernsList.appendChild(li);
+      });
+
+      // Update Extracted Raw Text
+      document.getElementById('raw-text-area').value = rep.extracted_text;
+
+      // Update Metrics Table
+      const tableBody = document.getElementById('metrics-table-body');
+      tableBody.innerHTML = '';
+      
+      const gaugesGrid = document.getElementById('metrics-gauges-grid');
+      gaugesGrid.innerHTML = '';
+
+      if (rep.summary_json.abnormal_values.length > 0) {
+        rep.summary_json.abnormal_values.forEach(item => {
+          // Table Row
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-900/30 transition-colors';
+          tr.innerHTML = `
+            <td class="p-4 pl-6 font-semibold text-slate-200">${item.metric}</td>
+            <td class="p-4 font-mono font-medium text-slate-300">${item.value}</td>
+            <td class="p-4 text-slate-500 font-mono">${item.normal_range}</td>
+            <td class="p-4 text-center">
+              <span class="inline-flex px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase border border-rose-500/20 bg-rose-500/10 text-rose-400 shadow-sm shadow-rose-500/5">
+                ${item.status}
+              </span>
+            </td>
+            <td class="p-4 pr-6 text-slate-400 leading-relaxed">${item.explanation}</td>
+          `;
+          tableBody.appendChild(tr);
+
+          // Gauge Card
+          const card = document.createElement('div');
+          card.className = 'glass-panel rounded-2xl p-5 shadow-sm space-y-3';
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold text-slate-200">${item.metric}</h4>
+              <span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'high' ? 'text-rose-400' : 'text-cyan-400'}">
+                ${item.value} (${item.status})
+              </span>
+            </div>
+            <div class="relative pt-1.5">
+              <div class="flex mb-2 items-center justify-between text-[10px] text-slate-500 font-mono">
+                <span>Lower Limit</span>
+                <span>Normal Bounds: ${item.normal_range}</span>
+                <span>Upper Limit</span>
+              </div>
+              <div class="overflow-hidden h-2.5 text-xs flex rounded-full bg-slate-800 border border-slate-700/50">
+                <div class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center transition-all duration-500 rounded-full ${item.status === 'high' ? 'bg-gradient-to-r from-cyan-500 to-rose-500 w-[90%]' : 'bg-gradient-to-r from-rose-500 to-cyan-500 w-[25%]'}" style="width: ${item.status === 'high' ? '85%' : '20%'};"></div>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">${item.explanation}</p>
+          `;
+          gaugesGrid.appendChild(card);
+        });
+      } else {
+        tableBody.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-xs text-slate-500 italic">No abnormal values found. All metrics lying within expected thresholds.</td></tr>';
+      }
+
+      // Initialize/Load chat history for this report
+      if (!chatHistoryMap[id]) {
+        chatHistoryMap[id] = [
+          { sender: 'ai', message: `Hello! I have fully indexed and analyzed your ${rep.filename}. Feel free to ask me questions like "What are the abnormal values?" or "What questions should I bring to my doctor?"` }
+        ];
+      }
+      renderChatMessages();
+      switchTab('summary');
+      lucide.createIcons();
+    }
+
+    // Toggle views
+    function showUploader() {
+      activeReport = null;
+      renderReportsList();
+      document.getElementById('report-panel').classList.add('hidden');
+      document.getElementById('upload-panel').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // Switch Left Pane Tabs
+    function switchTab(tabId) {
+      // Manage tab buttons
+      ['summary', 'metrics', 'raw'].forEach(id => {
+        const btn = document.getElementById(`tab-${id}`);
+        if (id === tabId) {
+          btn.className = 'flex items-center gap-2 py-4 px-4 border-b-2 border-cyan-500 text-cyan-400 font-semibold text-xs tracking-wider transition-all';
+          document.getElementById(`content-${id}`).classList.remove('hidden');
+        } else {
+          btn.className = 'flex items-center gap-2 py-4 px-4 border-b-2 border-transparent text-slate-500 hover:text-slate-300 font-semibold text-xs tracking-wider transition-all';
+          document.getElementById(`content-${id}`).classList.add('hidden');
+        }
+      });
+    }
+
+    // Simulate Custom Report Upload
+    function simulateUpload() {
+      const idleState = document.getElementById('uploader-idle');
+      const loadingState = document.getElementById('uploader-loading');
+      
+      idleState.classList.add('hidden');
+      loadingState.classList.remove('hidden');
+
+      const progressBar = document.getElementById('upload-progress-bar');
+      const stepText = document.getElementById('ocr-step-text');
+      
+      const steps = [
+        { progress: 15, text: "Detecting report extension... PDF mapped." },
+        { progress: 35, text: "Extracting native tabular metadata using fitz..." },
+        { progress: 60, text: "Tesseract OCR engine successfully initialized." },
+        { progress: 80, text: "Analyzing bio-ranges with Gemini 1.5 Flash..." },
+        { progress: 100, text: "Generating vector embeddings for RAG chat..." }
+      ];
+
+      let stepIdx = 0;
+      const interval = setInterval(() => {
+        if (stepIdx < steps.length) {
+          progressBar.style.width = `${steps[stepIdx].progress}%`;
+          stepText.textContent = steps[stepIdx].text;
+          stepIdx++;
+        } else {
+          clearInterval(interval);
+          setTimeout(() => {
+            // Reset Uploader for future
+            idleState.classList.remove('hidden');
+            loadingState.classList.add('hidden');
+            progressBar.style.width = '0%';
+            
+            // Create a custom mock report
+            const newId = MOCK_REPORTS.length + 1;
+            const newRep = {
+              id: newId,
+              filename: `Custom_Lab_Bloodwork_${newId}.pdf`,
+              created_at: new Date().toISOString(),
+              extracted_text: "CUSTOM COMPLETED PROFILE\nGlucose: 104 mg/dL (Normal Range: 70 - 99 mg/dL) [HIGH]\nBUN: 12 mg/dL (Normal: 7 - 20) [NORMAL]",
+              summary_json: {
+                summary: "Your Custom Lab Bloodwork has been processed. We extracted clinical data. The main highlights are a mildly elevated blood glucose level, indicating standard sugar processing. Other organs, including kidneys, reflect normal biological ranges.",
+                key_findings: [
+                  "Kidney filtration (BUN) is perfectly healthy.",
+                  "Fluid balance values appear normal."
+                ],
+                abnormal_values: [
+                  {
+                    metric: "Fasting Glucose",
+                    value: "104 mg/dL",
+                    normal_range: "70 - 99 mg/dL",
+                    status: "high",
+                    explanation: "Blood glucose is slightly above standard limits. Making modest adjustments to carbohydrate intake and monitoring blood sugar is suggested."
+                  }
+                ],
+                concerns: [
+                  "Slightly elevated glucose (104 mg/dL), worth monitoring over time."
+                ],
+                disclaimer: "This AI-generated analysis is for informational purposes only. Always consult your physician."
+              },
+              chat_replies: {
+                "Summarize this report": "Your kidneys are fully healthy. However, your fasting glucose is slightly elevated at 104 mg/dL (normal: 70-99). This is a minor elevation, but worth noting.",
+                "What are the abnormal values?": "The abnormal value is:\n1. Fasting Glucose (104 mg/dL - HIGH): Normal reference is 70 - 99 mg/dL. All other values are normal.",
+                "What should I ask my doctor?": "Ask your doctor:\n1. 'Is my fasting glucose of 104 mg/dL an early indicator of insulin sensitivity changes?'\n2. 'Would you recommend dietary changes before testing again?'",
+                "Explain cholesterol": "I scanned this report and could not find any cholesterol values. If you have a separate Lipid Profile report, feel free to upload it!"
+              }
+            };
+            
+            MOCK_REPORTS.push(newRep);
+            loadReport(newId);
+          }, 600);
+        }
+      }, 500);
+    }
+
+    // Render Chat Messages
+    function renderChatMessages() {
+      const chatContainer = document.getElementById('chat-messages-container');
+      chatContainer.innerHTML = '';
+      
+      const messages = chatHistoryMap[activeReport.id] || [];
+      
+      messages.forEach(msg => {
+        const div = document.createElement('div');
+        div.className = `flex gap-3 max-w-[85%] ${msg.sender === 'user' ? 'ml-auto flex-row-reverse' : 'mr-auto'}`;
+        div.innerHTML = `
+          <div class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${msg.sender === 'user' ? 'bg-slate-800 border-slate-700 text-cyan-400' : 'bg-gradient-to-tr from-cyan-500/10 to-emerald-500/10 border-cyan-500/20 text-cyan-400'}">
+            <i data-lucide="${msg.sender === 'user' ? 'user' : 'activity'}" class="w-3.5 h-3.5"></i>
+          </div>
+          <div class="rounded-2xl p-4 text-xs leading-relaxed shadow-sm ${msg.sender === 'user' ? 'bg-cyan-500/10 border border-cyan-500/20 text-slate-200 rounded-tr-none' : 'bg-slate-900/80 border border-slate-850 text-slate-300 rounded-tl-none'}">
+            ${msg.message.replace(/\n/g, '<br>')}
+          </div>
+        `;
+        chatContainer.appendChild(div);
+      });
+
+      // Scroll to bottom
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      lucide.createIcons();
+    }
+
+    // Handle Quick Prompt Chips Click
+    function handleChipClick(question) {
+      document.getElementById('chat-input-field').value = question;
+      handleSendMessage();
+    }
+
+    // Process Message Send
+    function handleSendMessage(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('chat-input-field');
+      const text = input.value.trim();
+      if (!text || !activeReport) return;
+
+      input.value = '';
+
+      // Append User message
+      chatHistoryMap[activeReport.id].push({ sender: 'user', message: text });
+      renderChatMessages();
+
+      // Show typing indicator
+      const chatContainer = document.getElementById('chat-messages-container');
+      const typingDiv = document.createElement('div');
+      typingDiv.id = 'chat-typing-indicator';
+      typingDiv.className = 'flex gap-3 max-w-[85%] mr-auto';
+      typingDiv.innerHTML = `
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-500/10 to-emerald-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+          <i data-lucide="activity" class="w-3.5 h-3.5 animate-pulse"></i>
+        </div>
+        <div class="rounded-2xl p-4 bg-slate-900/80 border border-slate-850 rounded-tl-none flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style="animation-duration: 1s;"></span>
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style="animation-duration: 1s; animation-delay: 150ms;"></span>
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style="animation-duration: 1s; animation-delay: 300ms;"></span>
+        </div>
+      `;
+      chatContainer.appendChild(typingDiv);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      lucide.createIcons();
+
+      // Simulate API RAG query response
+      setTimeout(() => {
+        const indicator = document.getElementById('chat-typing-indicator');
+        if (indicator) indicator.remove();
+
+        // Check if we have a direct mock answer, else generate a strict clinical context fallback
+        let answer = activeReport.chat_replies[text];
+        if (!answer) {
+          // Strict RAG contextual fallback matching safety rules
+          if (text.toLowerCase().includes("glucose") || text.toLowerCase().includes("sugar") || text.toLowerCase().includes("blood sugar")) {
+            const hasGlucose = activeReport.extracted_text.toLowerCase().includes("glucose");
+            if (hasGlucose) {
+              const glucoseItem = activeReport.summary_json.abnormal_values.find(v => v.metric.toLowerCase().includes("glucose"));
+              answer = glucoseItem 
+                ? `Based on the report context, your Fasting Glucose level is ${glucoseItem.value}. This lies in the elevated range (reference range: ${glucoseItem.normal_range}). ${glucoseItem.explanation}\n\nPlease consult your primary physician to investigate these sugar markers.`
+                : "Your report references a glucose value, and it lies within the standard normal reference limits. Always consult a healthcare provider to verify.";
+            } else {
+              answer = "I am sorry, but I cannot find any glucose or blood sugar readings in the uploaded medical report. Please consult your healthcare provider to discuss this.";
+            }
+          } else if (text.toLowerCase().includes("anemia") || text.toLowerCase().includes("hemoglobin") || text.toLowerCase().includes("rbc")) {
+            const hasHgb = activeReport.extracted_text.toLowerCase().includes("hemoglobin");
+            if (hasHgb) {
+              const hgbItem = activeReport.summary_json.abnormal_values.find(v => v.metric.toLowerCase().includes("hemoglobin"));
+              answer = hgbItem
+                ? `Based on your report context, your Hemoglobin is low at ${hgbItem.value} (normal: ${hgbItem.normal_range}). This is consistent with mild anemia and might cause low energy.\n\nPlease consult a medical professional before starting any supplements.`
+                : "Your hemoglobin levels are fully within normal boundaries, showing healthy blood oxygen capacity.";
+            } else {
+              answer = "I am sorry, but I cannot find any hemoglobin or red blood cell values in the uploaded medical report. Please consult your doctor.";
+            }
+          } else {
+            // Refuses hallucination strictly
+            answer = "I am sorry, but I cannot find that specific information in the uploaded medical report context. To keep you safe, I do not extrapolate beyond the text. Please consult your healthcare provider to discuss this.";
+          }
+        }
+
+        // Add medical warning disclaimer
+        answer += "\n\n*Disclaimer: Please consult a doctor or healthcare professional before making any medical decisions based on this information.*";
+
+        chatHistoryMap[activeReport.id].push({ sender: 'ai', message: answer });
+        renderChatMessages();
+      }, 1200);
+    }
+
+    // Print summary helper
+    function printSummary() {
+      if (!activeReport) return;
+      const originalTitle = document.title;
+      
+      const win = window.open('', '_blank');
+      win.document.write(`
+        <html>
+          <head>
+            <title>MediExplain AI Clinical Report Summary - ${activeReport.filename}</title>
+            <style>
+              body { font-family: sans-serif; padding: 40px; color: #1e293b; background-color: #ffffff; line-height: 1.6; }
+              h1 { color: #0284c7; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+              h2 { color: #0f172a; margin-top: 30px; }
+              ul { padding-left: 20px; }
+              .metric-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+              .metric-table th, .metric-table td { border: 1px solid #cbd5e1; padding: 10px; text-align: left; }
+              .metric-table th { background-color: #f1f5f9; }
+              .abnormal { color: #e11d48; font-weight: bold; }
+              .disclaimer { font-style: italic; color: #64748b; font-size: 12px; margin-top: 50px; border-top: 1px solid #e2e8f0; padding-top: 15px; }
+            </style>
+          </head>
+          <body>
+            <h1>MediExplain AI Decoded Clinical Summary</h1>
+            <p><strong>Report File Name:</strong> ${activeReport.filename}</p>
+            
+            <h2>1. Narrative Summary</h2>
+            <p>${activeReport.summary_json.summary}</p>
+            
+            <h2>2. Key Observations</h2>
+            <ul>
+              ${activeReport.summary_json.key_findings.map(f => `<li>${f}</li>`).join('')}
+            </ul>
+
+            <h2>3. Out-Of-Range Laboratory Values</h2>
+            <table class="metric-table">
+              <thead>
+                <tr>
+                  <th>Biomarker</th>
+                  <th>Value</th>
+                  <th>Reference range</th>
+                  <th>Status</th>
+                  <th>Clinical Explanation</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${activeReport.summary_json.abnormal_values.map(m => `
+                  <tr>
+                    <td><strong>${m.metric}</strong></td>
+                    <td>${m.value}</td>
+                    <td>${m.normal_range}</td>
+                    <td class="abnormal">${m.status.toUpperCase()}</td>
+                    <td>${m.explanation}</td>
+                  </tr>
+                `).join('') || '<tr><td colspan="5">All metrics within bounds.</td></tr>'}
+              </tbody>
+            </table>
+
+            <h2>4. Recommendations & Concerns</h2>
+            <ul>
+              ${activeReport.summary_json.concerns.map(c => `<li>${c}</li>`).join('')}
+            </ul>
+
+            <div class="disclaimer">
+              <p><strong>Disclaimer:</strong> ${activeReport.summary_json.disclaimer}</p>
+            </div>
+          </body>
+        </html>
+      `);
+      win.document.close();
+      win.print();
+    }
+  </script>
+
+</body>
+</html>
